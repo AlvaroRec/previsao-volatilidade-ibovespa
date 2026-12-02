@@ -89,6 +89,26 @@ def tabela_perdas(prev: pd.DataFrame, nome_perda: str, modelos: list[str] | None
     return pd.DataFrame(linhas).set_index("modelo")
 
 
+ANOS_ESTRESSE = [2008, 2015, 2016, 2020]  # como na H3 da Etapa 1
+QUANTIL_ESTRESSE = 0.8
+
+
+def definicoes_estresse(feats: pd.DataFrame, datas: pd.DatetimeIndex) -> dict[str, pd.Series]:
+    """As duas definições de estresse da H3 (decisão 4 do plano da Etapa 3).
+
+    (a) anos-calendário: a hipótese como foi escrita na Etapa 1;
+    (b) quantil: dias em que a volatilidade dos últimos 22 dias (har_m, conhecida
+        em t) está entre os 20% mais altos do período de teste. Usa só o passado
+        de propósito: classificar os dias pelo alvo futuro favoreceria quem prevê alto.
+    """
+    vol22 = feats.loc[datas, "har_m"]
+    corte = vol22.quantile(QUANTIL_ESTRESSE)
+    return {
+        "anos-calendário": pd.Series(datas.year.isin(ANOS_ESTRESSE), index=datas),
+        "quantil (20% mais voláteis)": (vol22 > corte).rename(None),
+    }
+
+
 def tabela_estresse(prev: pd.DataFrame, estresse: pd.Series, nome_perda: str,
                     modelos: list[str] | None = None, referencia: str | None = None) -> pd.DataFrame:
     """H3: a vantagem (ou desvantagem) do modelo sobre a referência muda no estresse?
