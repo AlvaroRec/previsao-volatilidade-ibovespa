@@ -43,14 +43,17 @@ def perda_mse_vol(real, prev):
 PERDAS = {"MSE na variância": perda_mse, "QLIKE": perda_qlike, "MSE na volatilidade": perda_mse_vol}
 
 # Modelos comparados em cada perda principal: cada um na versão coerente com ela.
+# As variantes do GARCH (GARCH-t, GJR-GARCH, GJR-GARCH-t) têm uma versão só e
+# entram nas duas perdas; nas rodadas sem elas (robustez), são ignoradas.
+GARCHS = ["GARCH", "GARCH-t", "GJR-GARCH", "GJR-GARCH-t"]
 MODELOS = {
-    "MSE na variância": ["Ingênuo", "GARCH", "HAR (variância)", "RF só HAR (variância)",
+    "MSE na variância": ["Ingênuo", *GARCHS, "HAR (variância)", "RF só HAR (variância)",
                          "RF HAR + exógenas (variância)"],
-    "QLIKE": ["Ingênuo", "GARCH", "HAR (log)", "RF só HAR (log)", "RF HAR + exógenas (log)"],
+    "QLIKE": ["Ingênuo", *GARCHS, "HAR (log)", "RF só HAR (log)", "RF HAR + exógenas (log)"],
 }
 REFERENCIA = {"MSE na variância": "HAR (variância)", "QLIKE": "HAR (log)",
               "MSE na volatilidade": "HAR (variância)"}
-TODOS = ["Ingênuo", "GARCH", "HAR (variância)", "HAR (log)", "RF só HAR (variância)", "RF só HAR (log)",
+TODOS = ["Ingênuo", *GARCHS, "HAR (variância)", "HAR (log)", "RF só HAR (variância)", "RF só HAR (log)",
          "RF HAR + exógenas (variância)", "RF HAR + exógenas (log)"]
 
 
@@ -74,7 +77,7 @@ def tabela_perdas(prev: pd.DataFrame, nome_perda: str, modelos: list[str] | None
     d_t = perda(modelo) - perda(referência). Estatística negativa: o modelo erra
     menos que a referência. p-valor bilateral (H0: os dois erram igual, em média).
     """
-    modelos = modelos or MODELOS[nome_perda]
+    modelos = [m for m in (modelos or MODELOS[nome_perda]) if m in prev.columns]
     referencia = referencia or REFERENCIA[nome_perda]
     L = perdas_diarias(prev, nome_perda, list(dict.fromkeys(modelos + [referencia])))
     linhas = []
@@ -118,7 +121,8 @@ def tabela_estresse(prev: pd.DataFrame, estresse: pd.Series, nome_perda: str,
     b < 0 e significativo: o modelo melhora em relação ao HAR no estresse.
     As razões de perda média são mostradas separadamente para calma e estresse.
     """
-    modelos = modelos or [m for m in MODELOS[nome_perda] if m != (referencia or REFERENCIA[nome_perda])]
+    modelos = [m for m in (modelos or MODELOS[nome_perda]) if m in prev.columns
+               and m != (referencia or REFERENCIA[nome_perda])]
     referencia = referencia or REFERENCIA[nome_perda]
     L = perdas_diarias(prev, nome_perda, list(dict.fromkeys(modelos + [referencia])))
     S = estresse.reindex(L.index).astype(bool)
@@ -132,3 +136,46 @@ def tabela_estresse(prev: pd.DataFrame, estresse: pd.Series, nome_perda: str,
             "b (t)": r.tvalues[1], "p-valor de b": r.pvalues[1],
         })
     return pd.DataFrame(linhas).set_index("modelo")
+
+
+def leitura_h1(tab: pd.DataFrame, referencia: str, nivel: float = 0.05) -> str:
+    """Regra fixada ANTES de ver os resultados das variantes do GARCH: a H1 é apoiada
+    numa perda e num horizonte se o HAR tiver perda menor que TODAS as versões do GARCH
+    e a diferença para a melhor delas for significativa ao nível dado."""
+    g = tab.loc[[m for m in GARCHS if m in tab.index]]
+    melhor = g["razão"].idxmin()
+    if g["razão"].min() > 1 and g.loc[melhor, "p-valor"] < nivel:
+        return f"apoiada (melhor GARCH: {melhor})"
+    if g["razão"].min() > 1:
+        return f"HAR melhor, sem significância (melhor GARCH: {melhor})"
+    return f"não apoiada (melhor GARCH: {melhor}, razão {g['razão'].min():.3f})"
+
+
+def tabela_vies(esquemas: dict, modelos: list[str]) -> pd.DataFrame:
+    """Viés médio em pontos percentuais de volatilidade: média(√previsão) − média(√alvo).
+    Positivo: o modelo prevê, em média, volatilidade acima da realizada."""
+    linhas = []
+    for nome, R in esquemas.items():
+        for h, prev in R.items():
+            for m in modelos:
+                if m in prev.columns:
+                    linhas.append({"esquema": nome, "h": h, "modelo": m,
+                                   "viés (p.p.)": float((np.sqrt(prev[m]) - np.sqrt(prev["realizado"])).mean())})
+    return pd.DataFrame(linhas).pivot_table(index=["h", "modelo"], columns="esquema", values="viés (p.p.)")
+
+
+def fora_do_alcance(feats: pd.DataFrame, esquemas: dict, h: int, inicios: dict) -> pd.DataFrame:
+    """Teto do random forest: em quantos dias de teste a volatilidade realizada superou o
+    MAIOR alvo visto na estimação do bloco (valor que uma árvore não consegue prever)?"""
+    linhas = []
+    alvo = feats[f"alvo_h{h}"]
+    for nome, prev in esquemas.items():
+        teto = {}
+        for b, ini in inicios[nome].items():
+            p_ini = feats.index.get_loc(ini)
+            teto[b] = alvo.iloc[: p_ini - h].max()
+        t = prev["bloco"].map(teto)
+        real = np.sqrt(prev["realizado"])
+        linhas.append({"esquema": nome, "dias acima do teto": int((real > t).sum()),
+                       "% dos dias de teste": 100 * float((real > t).mean())})
+    return pd.DataFrame(linhas).set_index("esquema")

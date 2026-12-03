@@ -29,6 +29,7 @@ Todas as previsões saem na escala da VARIÂNCIA anualizada, em (% a.a.)²
 Uso:
     python src/janela_expansiva.py              # rodada principal (~30 min)
     python src/janela_expansiva.py --robustez   # sem os 3 dias suspeitos + divisão fixa
+    python src/janela_expansiva.py --garch      # variantes do GARCH (GARCH-t, GJR, GJR-t; ~10 min)
 """
 
 from __future__ import annotations
@@ -150,13 +151,27 @@ def prever_rf(rf, c: float, X: pd.DataFrame, escala: str) -> np.ndarray:
 # ---------------------------------------------------------------------------
 # GARCH(1,1)
 # ---------------------------------------------------------------------------
-def garch_bloco(retornos_pct: pd.Series, feats: pd.DataFrame, data_ini: pd.Timestamp, datas_bloco):
+# Variantes do GARCH (retorno do professor sobre a Etapa 2, item 6): a análise
+# exploratória mostrou caudas grossas e assimetria nos retornos, que o GARCH(1,1)
+# com erros normais não capta. o=1 acrescenta o termo de assimetria de
+# Glosten, Jagannathan e Runkle (GJR): choques negativos podem aumentar mais a
+# volatilidade que os positivos. dist="t": erros com distribuição t de Student.
+VARIANTES_GARCH = {
+    "GARCH-t": {"o": 0, "dist": "t"},
+    "GJR-GARCH": {"o": 1, "dist": "normal"},
+    "GJR-GARCH-t": {"o": 1, "dist": "t"},
+}
+
+
+def garch_bloco(retornos_pct: pd.Series, feats: pd.DataFrame, data_ini: pd.Timestamp, datas_bloco,
+                o: int = 0, dist: str = "normal"):
     """Estima o GARCH com os retornos ANTES de data_ini e prevê os dias do bloco.
 
     Devolve (previsões por horizonte na escala da variância anualizada, resultado, fator).
     A previsão feita no dia t usa os parâmetros estimados e os retornos até t.
+    Com o=0 e dist="normal" (padrão), é o GARCH(1,1) gaussiano principal.
     """
-    am = arch_model(retornos_pct, mean="Constant", vol="GARCH", p=1, q=1, dist="normal")
+    am = arch_model(retornos_pct, mean="Constant", vol="GARCH", p=1, o=o, q=1, dist=dist)
     res = am.fit(last_obs=data_ini, disp="off")  # last_obs é exclusivo
     fator = M.fator_escala_garch(res, feats)
     prev = res.forecast(horizon=max(HORIZONTES), start=data_ini, reindex=False).variance
@@ -243,6 +258,58 @@ def rodar(base: pd.DataFrame, feats: pd.DataFrame, passo: int | None = PASSO, ro
             for h in HORIZONTES}
 
 
+def rodar_garch(base: pd.DataFrame, feats: pd.DataFrame, passo: int | None = PASSO) -> dict:
+    """Só as variantes do GARCH, nos mesmos blocos e com as mesmas linhas de teste
+    da rodada principal (rápido: não reestima HAR nem RF)."""
+    indice = feats.index
+    inicios = inicios_dos_blocos(indice, passo)
+    fins = inicios[1:] + [len(indice)]
+    retornos_pct = 100 * base["retorno_log"].dropna()
+    prevs = {h: [] for h in HORIZONTES}
+    params = []
+    t0 = time.time()
+    for b, (p_ini, p_fim) in enumerate(zip(inicios, fins)):
+        data_ini = indice[p_ini]
+        datas_bloco = indice[p_ini:p_fim]
+        saida_b = {h: pd.DataFrame(index=datas_bloco) for h in HORIZONTES}
+        reg = {"bloco": b, "inicio": data_ini}
+        for nome, esp in VARIANTES_GARCH.items():
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                prev_g, res_g, fator = garch_bloco(retornos_pct, feats, data_ini, datas_bloco, **esp)
+            assert res_g.conditional_volatility.dropna().index.max() < data_ini
+            for h in HORIZONTES:
+                saida_b[h][nome] = prev_g[h].reindex(datas_bloco)
+            reg[f"{nome} fator"] = fator
+            reg[f"{nome} convergiu"] = res_g.convergence_flag == 0
+            for k, v in res_g.params.items():
+                reg[f"{nome} {k}"] = v
+        for h in HORIZONTES:
+            alvo = f"alvo_h{h}"
+            linhas = feats.iloc[p_ini:p_fim].dropna(subset=PREDITORES + [alvo]).index
+            if len(linhas):
+                out = saida_b[h].loc[linhas]
+                out.insert(0, "bloco", b)
+                prevs[h].append(out)
+        params.append(reg)
+        if b % 40 == 0 or b == len(inicios) - 1:
+            print(f"[variantes do GARCH] bloco {b + 1}/{len(inicios)} ({data_ini.date()}) - {time.time() - t0:.0f} s", flush=True)
+    par = pd.DataFrame(params).set_index("bloco")
+    return {h: {"previsoes": pd.concat(prevs[h]), "parametros": par} for h in HORIZONTES}
+
+
+def carregar_com_garch() -> dict:
+    """Rodada principal com as colunas das variantes do GARCH."""
+    P, G = carregar(), carregar_garch()
+    return {h: P[h].join(G[h][list(VARIANTES_GARCH)]) for h in HORIZONTES}
+
+
+def carregar_garch(sufixo: str = "") -> dict:
+    """Lê as previsões das variantes do GARCH (usado pelo notebook 03)."""
+    return {h: pd.read_csv(PASTA_RES / f"previsoes_garch_h{h}{sufixo}.csv", index_col="data", parse_dates=["data"])
+            for h in HORIZONTES}
+
+
 # ---------------------------------------------------------------------------
 # Conferências
 # ---------------------------------------------------------------------------
@@ -303,7 +370,20 @@ def carregar(sufixo: str = "") -> dict:
 def main() -> None:
     base = pd.read_csv(RAIZ / "data" / "processed" / "dados_mercado.csv", index_col="data", parse_dates=["data"])
     t0 = time.time()
-    if "--robustez" in sys.argv:
+    if "--garch" in sys.argv:
+        feats = F.construir_features(base)
+        R = rodar_garch(base, feats)
+        principal = carregar()
+        for h in HORIZONTES:
+            p = R[h]["previsoes"]
+            assert p.index.equals(principal[h].index), "dias de teste diferentes da rodada principal"
+            assert p[list(VARIANTES_GARCH)].notna().all().all() and (p[list(VARIANTES_GARCH)] > 0).all().all()
+            p.to_csv(PASTA_RES / f"previsoes_garch_h{h}.csv", index_label="data")
+        R[1]["parametros"].to_csv(PASTA_RES / "parametros_garch.csv")
+        conv = {n: int(R[1]["parametros"][f"{n} convergiu"].sum()) for n in VARIANTES_GARCH}
+        print("\nConferências:\n  OK - mesmos dias de teste da rodada principal; previsões positivas"
+              f"\n  convergência por variante (de {len(R[1]['parametros'])} blocos): {conv}")
+    elif "--robustez" in sys.argv:
         feats_sem = F.construir_features(base, dias_excluidos=DIAS_SUSPEITOS)
         salvar(rodar(base, feats_sem, rotulo="[sem 3 dias]"), "_sem3dias")
         salvar(rodar(base, F.construir_features(base), passo=None, rotulo="[divisão fixa]"), "_divisao_fixa")
