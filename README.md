@@ -14,11 +14,25 @@ Modelos de machine learning preveem a volatilidade do Ibovespa fora da amostra m
 
 ## Modelos
 
-- GARCH(1,1) (Bollerslev, 1986)
+- GARCH(1,1) (Bollerslev, 1986), com fator de escala para a medida de Garman-Klass
 - HAR (Corsi, 2009)
-- Random forest
+- Random forest, em duas versões: só com os componentes do HAR, e com o HAR mais variáveis exógenas (retorno, VIX, dólar e variação da Selic)
+- Previsão ingênua (variância média dos últimos 22 dias), como régua
 
-Horizontes de previsão: 1 e 22 dias úteis. Janela expansiva, com reestimação a cada 22 dias úteis. Teste fora da amostra a partir de 2007. Erro medido pelo MSE e comparação pelo teste de Diebold-Mariano.
+Horizontes de previsão: 1 dia útil (centro do trabalho) e 22 dias úteis.
+
+## Avaliação (Etapa 3)
+
+- **Janela expansiva:** o teste vai de 02/01/2007 ao fim da amostra. A cada 22 dias úteis, todos os modelos são reestimados com os dados já conhecidos; a primeira janela é 2000–2006.
+- **Perdas:** MSE na variância e QLIKE (Patton, 2011). Cada modelo é estimado de forma coerente com a perda em que é avaliado:
+  - em variância, para o MSE;
+  - em log da variância, para a QLIKE, com correção de escala ao voltar do log.
+- **Teste de Diebold-Mariano** contra o HAR, com variância de Newey-West (22 defasagens).
+- **H3:** regressão da diferença de perdas numa indicadora de estresse, com duas definições de estresse:
+  - os anos-calendário 2008, 2015–2016 e 2020;
+  - os 20% de dias mais voláteis, pela volatilidade dos últimos 22 dias.
+- **Robustez:** exclusão de 3 dias com pico suspeito e divisão fixa sem reestimação.
+- **Hiperparâmetros do random forest:** validação cruzada temporal, só com os dados de 2000–2006.
 
 ## Dados
 
@@ -56,27 +70,74 @@ python src/features.py
 # 5. rodar a análise exploratória (gera as figuras em figuras/)
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
 
-# 6. estimar os modelos e fazer o diagnóstico
+# 6. estimar os modelos e fazer o diagnóstico (Etapa 2, divisão fixa)
 jupyter nbconvert --to notebook --execute --inplace notebooks/02_modelos.ipynb
+
+# 7. (opcional) refazer a escolha dos hiperparâmetros do random forest (~5 min);
+#    os valores escolhidos já estão fixados em src/janela_expansiva.py
+python src/ajuste_rf.py
+python src/ajuste_rf.py --arvores
+
+# 8. previsões com janela expansiva (~30 min; o tempo depende do computador)
+python src/janela_expansiva.py
+
+# 9. testes de robustez: sem os 3 dias suspeitos e divisão fixa (~35 min)
+python src/janela_expansiva.py --robustez
+
+# 10. perdas, testes, H3, robustez e figuras da Etapa 3
+jupyter nbconvert --to notebook --execute --inplace notebooks/03_resultados.ipynb
 ```
 
-O script de coleta salva os arquivos brutos em `data/raw/`, a base final em `data/processed/dados_mercado.csv` e um registro da coleta (data de acesso e contagem de dados faltantes) em `data/coleta_log.txt`. O script de variáveis confere automaticamente a ausência de viés de antecipação e salva `data/processed/features.csv`.
+O script de coleta salva:
+
+- os arquivos brutos em `data/raw/`;
+- a base final em `data/processed/dados_mercado.csv`;
+- um registro da coleta, com a data de acesso e a contagem de dados faltantes, em `data/coleta_log.txt`.
+
+O script de variáveis confere automaticamente a ausência de viés de antecipação e salva `data/processed/features.csv`.
+
+O script da janela expansiva salva as previsões e os parâmetros de cada bloco em `data/resultados/`. Ele também confere automaticamente três coisas:
+
+- nenhuma linha usada na estimação tem alvo dentro do bloco previsto;
+- o primeiro bloco reproduz as previsões da divisão fixa da Etapa 2;
+- o GARCH de cada bloco foi estimado só com dias anteriores ao bloco.
+
+Os resultados da Etapa 3 foram reproduzidos em dois ambientes, Linux e Windows. As diferenças são pequenas e não alteram nenhum resultado relatado:
+
+- nas previsões dos GARCH com erros t, no máximo 0,04%;
+- nos demais modelos, da ordem de 10⁻⁶;
+- as razões de perda e os p-valores são idênticos.
 
 ## Estrutura
 
 ```
 src/coleta_dados.py   coleta e controle de qualidade dos dados
 src/features.py       volatilidade de Garman-Klass, alvos, componentes HAR e preditores
-src/modelos.py        HAR, GARCH(1,1), random forest e avaliação (divisão fixa treino/teste)
+src/modelos.py        HAR, GARCH(1,1), random forest e avaliação (divisão fixa treino/teste, Etapa 2)
+src/ajuste_rf.py      escolha dos hiperparâmetros do random forest (validação cruzada temporal, Etapa 3)
+src/janela_expansiva.py  previsões com janela expansiva e testes de robustez (Etapa 3)
+src/avaliacao.py      perdas, teste de Diebold-Mariano e teste da H3 (Etapa 3)
 notebooks/01_eda.ipynb  análise exploratória dos dados
-notebooks/02_modelos.ipynb  modelos, resultados no teste e diagnóstico
+notebooks/02_modelos.ipynb  modelos, resultados no teste e diagnóstico (Etapa 2)
+notebooks/03_resultados.ipynb  resultados finais, H3, robustez e figuras (Etapa 3)
 figuras/              figuras geradas pelos notebooks
-data/                 dados baixados (não versionados)
+data/                 dados baixados e previsões (não versionados)
 ```
+
+## Principais resultados (Etapa 3; teste de 2007 a 2026)
+
+- **H1:** apoiada em 1 dia. Na QLIKE, o GARCH erra 7,3% mais que o HAR (p < 0,001). Em 22 dias, HAR e GARCH empatam.
+- **H2:** não apoiada. Nenhuma versão do random forest supera o HAR em nenhum horizonte nem perda.
+  - Em 1 dia, o random forest com exógenas empata com o HAR na QLIKE.
+  - Em 22 dias, ele é 8,6% pior (p = 0,027; p = 0,053 sem os 3 dias suspeitos).
+- **H3:** não apoiada. A desvantagem do random forest aumenta no estresse, embora sem significância, o que é coerente com a incapacidade das árvores de extrapolar.
+- **MSE na variância:** não distingue os modelos (nenhum p-valor abaixo de 0,10). A QLIKE distingue.
 
 ## Status
 
-Etapa 1 (proposta e plano de dados): concluída. Etapa 2 (análise exploratória e modelagem): concluída. Etapa 3 (validação fora da amostra e robustez): a iniciar.
+- **Etapa 1** (proposta e plano de dados): concluída.
+- **Etapa 2** (análise exploratória e modelagem): concluída.
+- **Etapa 3** (validação fora da amostra, robustez e rascunho do artigo): análises concluídas; artigo em redação.
 
 ## Referências principais
 
@@ -84,3 +145,4 @@ Etapa 1 (proposta e plano de dados): concluída. Etapa 2 (análise exploratória
 - Corsi, F. (2009). A simple approximate long-memory model of realized volatility. *Journal of Financial Econometrics*, 7(2), 174–196.
 - Garman, M. B.; Klass, M. J. (1980). On the estimation of security price volatilities from historical data. *The Journal of Business*, 53(1), 67–78.
 - Diebold, F. X.; Mariano, R. S. (1995). Comparing predictive accuracy. *Journal of Business & Economic Statistics*, 13(3), 253–263.
+- Patton, A. J. (2011). Volatility forecast comparison using imperfect volatility proxies. *Journal of Econometrics*, 160(1), 246–256.
