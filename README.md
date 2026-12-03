@@ -102,7 +102,11 @@ O script da janela expansiva salva as previsões e os parâmetros de cada bloco 
 - o primeiro bloco reproduz as previsões da divisão fixa da Etapa 2;
 - o GARCH de cada bloco foi estimado só com dias anteriores ao bloco.
 
-Os resultados da Etapa 3 foram reproduzidos em dois ambientes, Linux e Windows, com diferenças da ordem de 10⁻⁶ nas previsões e razões e p-valores idênticos.
+Os resultados da Etapa 3 foram reproduzidos em dois ambientes, Linux e Windows. As diferenças são pequenas e não alteram nenhum resultado relatado:
+
+- nas previsões dos GARCH com erros t, no máximo 0,04%;
+- nos demais modelos, da ordem de 10⁻⁶;
+- as razões de perda e os p-valores são idênticos.
 
 ## Estrutura
 
