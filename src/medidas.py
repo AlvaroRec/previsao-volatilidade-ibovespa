@@ -204,3 +204,37 @@ def h1_retorno2(base: pd.DataFrame, P: dict, par_principal: dict, par_garch: pd.
                 linhas.append({"h": h, "perda": perda, "GARCH": g, "DM (t)": r.tvalues[0], "p-valor": r.pvalues[0],
                                "razão MSE (GARCH/HAR)": (L_g.mean() / L_har.mean()) if perda.startswith("MSE") else np.nan})
     return pd.DataFrame(linhas)
+
+
+def rf_contra_har_retorno2(base: pd.DataFrame, P: dict, par_principal: dict, defasagens: int = 22) -> pd.DataFrame:
+    """RF contra o HAR com o retorno ao quadrado como alvo (verificação complementar,
+    acrescentada em 06/12/2026, depois dos resultados principais).
+
+    Mesmo método de `h1_retorno2`: as previsões do HAR e do RF (em unidades de GK) são
+    multiplicadas pela razão média r²/GK dos dias anteriores ao bloco. Cada versão do RF
+    é comparada com o HAR na mesma escala de estimação (variância para o MSE, log para a QLIKE).
+    d_t = perda(RF) − perda(HAR); DM com Newey-West. Estatística positiva: HAR melhor.
+    Para comparação, a mesma estatística é calculada com o alvo GK."""
+    from avaliacao import media_hac, perda_qlike
+    d = componentes(base)
+    linhas = []
+    for h, prev in P.items():
+        k = razao_r2_gk_por_bloco(d, par_principal[h]["inicio"])
+        real = alvo_retorno2(base, prev.index, h)
+        ok = real.notna()
+        prev, real = prev[ok], real[ok]
+        kb = prev["bloco"].map(k)
+        for perda, esc, f, f_gk in [
+                ("MSE na variância", "variância", lambda y, p: (p - y) ** 2, lambda y, p: (p - y) ** 2),
+                ("QLIKE", "log", perda_qlike_comparacao, perda_qlike)]:
+            har = f"HAR ({esc})"
+            L_har = f(real, prev[har] * kb)
+            L_har_gk = f_gk(prev["realizado"], prev[har])
+            for conj in ("só HAR", "HAR + exógenas"):
+                rf = f"RF {conj} ({esc})"
+                r = media_hac(f(real, prev[rf] * kb) - L_har, defasagens=defasagens)
+                r_gk = media_hac(f_gk(prev["realizado"], prev[rf]) - L_har_gk, defasagens=defasagens)
+                linhas.append({"h": h, "perda": perda, "RF": conj,
+                               "DM (t), alvo r²": r.tvalues[0], "p-valor, alvo r²": r.pvalues[0],
+                               "DM (t), alvo GK": r_gk.tvalues[0], "p-valor, alvo GK": r_gk.pvalues[0]})
+    return pd.DataFrame(linhas)
