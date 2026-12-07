@@ -2,6 +2,8 @@
 
 Projeto aplicado da disciplina *Introdução à Modelagem Econômica e Ciência de Dados* (UFJF, 2026), Faculdade de Economia.
 
+**Artigo (rascunho da Etapa 3):** [relatorio/Etapa3_Rascunho_Artigo_v3.pdf](relatorio/Etapa3_Rascunho_Artigo_v3.pdf) (também em [.docx](relatorio/Etapa3_Rascunho_Artigo_v3.docx)).
+
 ## Pergunta de pesquisa
 
 Modelos de machine learning preveem a volatilidade do Ibovespa fora da amostra melhor do que os modelos GARCH(1,1) e HAR?
@@ -117,27 +119,30 @@ src/modelos.py        HAR, GARCH(1,1), random forest e avaliação (divisão fix
 src/ajuste_rf.py      escolha dos hiperparâmetros do random forest (validação cruzada temporal, Etapa 3)
 src/janela_expansiva.py  previsões com janela expansiva e testes de robustez (Etapa 3)
 src/avaliacao.py      perdas, teste de Diebold-Mariano e teste da H3 (Etapa 3)
+src/medidas.py        diagnóstico da diferença entre Garman-Klass e retorno ao quadrado (Etapa 3)
 notebooks/01_eda.ipynb  análise exploratória dos dados
 notebooks/02_modelos.ipynb  modelos, resultados no teste e diagnóstico (Etapa 2)
 notebooks/03_resultados.ipynb  resultados finais, H3, robustez e figuras (Etapa 3)
 figuras/              figuras geradas pelos notebooks
+relatorio/            rascunho do artigo (.docx e .pdf)
 data/                 dados baixados e previsões (não versionados)
 ```
 
 ## Principais resultados (Etapa 3; teste de 2007 a 2026)
 
-- **H1:** apoiada em 1 dia. Na QLIKE, o GARCH erra 7,3% mais que o HAR (p < 0,001). Em 22 dias, HAR e GARCH empatam.
+- **H1:** apoiada em 1 dia. Na QLIKE, o HAR tem perda menor que as quatro versões do GARCH; a melhor delas, o GJR-GARCH-t, erra 5,5% mais que o HAR (p = 0,008). Em 22 dias, as diferenças entre HAR e GARCH não são significativas.
 - **H2:** não apoiada. Nenhuma versão do random forest supera o HAR em nenhum horizonte nem perda.
-  - Em 1 dia, o random forest com exógenas empata com o HAR na QLIKE.
+  - Em 1 dia, a diferença entre o random forest com exógenas e o HAR na QLIKE não é significativa (+1,7%, p = 0,456).
   - Em 22 dias, ele é 8,6% pior (p = 0,027; p = 0,053 sem os 3 dias suspeitos).
 - **H3:** não apoiada. A desvantagem do random forest aumenta no estresse, embora sem significância, o que é coerente com a incapacidade das árvores de extrapolar.
-- **MSE na variância:** não distingue os modelos (nenhum p-valor abaixo de 0,10). A QLIKE distingue.
+- **MSE na variância:** não distingue os modelos (nenhuma diferença significativa a 5%; o menor p-valor é 0,086). A QLIKE distingue.
+- **Medida de volatilidade:** com o retorno ao quadrado como alvo, a vantagem do HAR sobre o GARCH e sobre o random forest tem a mesma direção.
 
 ## Status
 
 - **Etapa 1** (proposta e plano de dados): concluída.
 - **Etapa 2** (análise exploratória e modelagem): concluída.
-- **Etapa 3** (validação fora da amostra, robustez e rascunho do artigo): análises concluídas; artigo em redação.
+- **Etapa 3** (validação fora da amostra, robustez e rascunho do artigo): concluída; rascunho do artigo em `relatorio/`.
 
 ## Referências principais
 
