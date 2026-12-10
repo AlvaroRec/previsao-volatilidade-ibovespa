@@ -2,7 +2,7 @@
 
 Projeto aplicado da disciplina *Introdução à Modelagem Econômica e Ciência de Dados* (UFJF, 2026), Faculdade de Economia.
 
-**Artigo (rascunho da Etapa 3):** [relatorio/Etapa3_Rascunho_Artigo_v3.pdf](relatorio/Etapa3_Rascunho_Artigo_v3.pdf) (também em [.docx](relatorio/Etapa3_Rascunho_Artigo_v3.docx)).
+**Artigo final:** [relatorio/Artigo_Final_Volatilidade_Ibovespa.pdf](relatorio/Artigo_Final_Volatilidade_Ibovespa.pdf) (também em [.docx](relatorio/Artigo_Final_Volatilidade_Ibovespa.docx)).
 
 ## Pergunta de pesquisa
 
@@ -124,17 +124,17 @@ notebooks/01_eda.ipynb  análise exploratória dos dados
 notebooks/02_modelos.ipynb  modelos, resultados no teste e diagnóstico (Etapa 2)
 notebooks/03_resultados.ipynb  resultados finais, H3, robustez e figuras (Etapa 3)
 figuras/              figuras geradas pelos notebooks
-relatorio/            rascunho do artigo (.docx e .pdf)
+relatorio/            artigo final (.docx e .pdf)
 data/                 dados baixados e previsões (não versionados)
 ```
 
-## Principais resultados (Etapa 3; teste de 2007 a 2026)
+## Principais resultados (teste de 2007 a 2026)
 
 - **H1:** apoiada em 1 dia. Na QLIKE, o HAR tem perda menor que as quatro versões do GARCH; a melhor delas, o GJR-GARCH-t, erra 5,5% mais que o HAR (p = 0,008). Em 22 dias, as diferenças entre HAR e GARCH não são significativas.
 - **H2:** não apoiada. Nenhuma versão do random forest supera o HAR em nenhum horizonte nem perda.
   - Em 1 dia, a diferença entre o random forest com exógenas e o HAR na QLIKE não é significativa (+1,7%, p = 0,456).
   - Em 22 dias, ele é 8,6% pior (p = 0,027; p = 0,053 sem os 3 dias suspeitos).
-- **H3:** não apoiada. A desvantagem do random forest aumenta no estresse, embora sem significância, o que é coerente com a incapacidade das árvores de extrapolar.
+- **H3:** não apoiada. A desvantagem do random forest aumenta no estresse, embora sem significância, o que é coerente com o fato de as árvores preverem médias de valores já observados na estimação.
 - **MSE na variância:** não distingue os modelos (nenhuma diferença significativa a 5%; o menor p-valor é 0,086). A QLIKE distingue.
 - **Medida de volatilidade:** com o retorno ao quadrado como alvo, a vantagem do HAR sobre o GARCH e sobre o random forest tem a mesma direção.
 
@@ -142,7 +142,12 @@ data/                 dados baixados e previsões (não versionados)
 
 - **Etapa 1** (proposta e plano de dados): concluída.
 - **Etapa 2** (análise exploratória e modelagem): concluída.
-- **Etapa 3** (validação fora da amostra, robustez e rascunho do artigo): concluída; rascunho do artigo em `relatorio/`.
+- **Etapa 3** (validação fora da amostra, robustez e rascunho do artigo): concluída.
+- **Entrega final** (artigo científico): concluída; artigo final em `relatorio/`. As versões anteriores do artigo ficam no histórico do repositório.
+
+## Uso de IA generativa
+
+O projeto usou o Claude (Anthropic) como única ferramenta de IA generativa, no código, nas escolhas metodológicas (aprovadas pelo autor), na verificação das referências e no rascunho do texto. A declaração completa está no Apêndice A do artigo, e os commits registram a coautoria da ferramenta.
 
 ## Referências principais
 
