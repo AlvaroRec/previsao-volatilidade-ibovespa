@@ -221,3 +221,11 @@ __marimo__/
 
 # Dados baixados (nao redistribuir; ver README)
 data/
+
+# Vídeo: arquivos gerados e mídia (não versionados; ver video/README.md)
+video/*.json
+video/*.mp4
+video/*.png
+video/*.txt
+video/*.m4a
+Vídeo/
