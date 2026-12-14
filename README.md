@@ -4,6 +4,8 @@ Projeto aplicado da disciplina *Introdução à Modelagem Econômica e Ciência 
 
 **Artigo final:** [relatorio/Artigo_Final_Volatilidade_Ibovespa.pdf](relatorio/Artigo_Final_Volatilidade_Ibovespa.pdf) (também em [.docx](relatorio/Artigo_Final_Volatilidade_Ibovespa.docx)).
 
+**Vídeo de apresentação:** cerca de 10 minutos, com animações geradas por código a partir dos dados; o código está em [video/](video/README.md).
+
 ## Pergunta de pesquisa
 
 Modelos de machine learning preveem a volatilidade do Ibovespa fora da amostra melhor do que os modelos GARCH(1,1) e HAR?
@@ -125,6 +127,7 @@ notebooks/02_modelos.ipynb  modelos, resultados no teste e diagnóstico (Etapa 2
 notebooks/03_resultados.ipynb  resultados finais, H3, robustez e figuras (Etapa 3)
 figuras/              figuras geradas pelos notebooks
 relatorio/            artigo final (.docx e .pdf)
+video/                código das animações do vídeo de apresentação (ver video/README.md)
 data/                 dados baixados e previsões (não versionados)
 ```
 
@@ -143,11 +146,11 @@ data/                 dados baixados e previsões (não versionados)
 - **Etapa 1** (proposta e plano de dados): concluída.
 - **Etapa 2** (análise exploratória e modelagem): concluída.
 - **Etapa 3** (validação fora da amostra, robustez e rascunho do artigo): concluída.
-- **Entrega final** (artigo científico): concluída; artigo final em `relatorio/`. As versões anteriores do artigo ficam no histórico do repositório.
+- **Entrega final** (artigo científico e vídeo): concluída; artigo final em `relatorio/` e código do vídeo em `video/`. As versões anteriores do artigo ficam no histórico do repositório.
 
 ## Uso de IA generativa
 
-O projeto usou o Claude (Anthropic) como única ferramenta de IA generativa, no código, nas escolhas metodológicas (aprovadas pelo autor), na verificação das referências e no rascunho do texto. A declaração completa está no Apêndice A do artigo, e os commits registram a coautoria da ferramenta.
+O projeto usou o Claude (Anthropic) como única ferramenta de IA generativa, no código, nas escolhas metodológicas (aprovadas pelo autor), na verificação das referências, no rascunho do texto e no roteiro e nas animações do vídeo. A declaração completa está no Apêndice A do artigo, e os commits registram a coautoria da ferramenta.
 
 ## Referências principais
 
